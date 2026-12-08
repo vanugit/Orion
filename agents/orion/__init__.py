@@ -1,5 +1,8 @@
 """ORION Google ADK agent package."""
 
-from .agent import app, root_agent
+from . import agent
+
+root_agent = agent.root_agent
+app = agent.app
 
 __all__ = ["app", "root_agent"]

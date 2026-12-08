@@ -1,4 +1,5 @@
 google-adk
+fastapi
 google-cloud-logging
 python-dotenv
 scikit-learn>=1.8.0

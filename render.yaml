@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: orion-agent
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: GOOGLE_GENAI_USE_VERTEXAI
+        value: "TRUE"
+      - key: GOOGLE_CLOUD_PROJECT
+        sync: false
+      - key: GOOGLE_CLOUD_LOCATION
+        value: global
+      - key: MODEL
+        value: gemini-3.8-flash
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        value: /etc/secrets/google-service-account.json
+      - key: ORION_API_TOKEN
+        generateValue: true

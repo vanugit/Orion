@@ -48,13 +48,12 @@ button,textarea,input{font:inherit}button{cursor:pointer}
   <div class="composer-wrap"><div class="composer"><textarea id="prompt" rows="1" placeholder="Message ORION…"></textarea><div class="composer-bottom"><span class="hint">Enter to send · Shift + Enter for a new line</span><button class="send" id="send">Send ↑</button></div></div><div class="footer-note">ORION can make mistakes. Verify important information.</div></div>
 </main>
 </div>
-<div class="modal-backdrop" id="tokenModal"><div class="modal"><h2>Connect to your ORION server</h2><p>Enter the ORION_API_TOKEN you configured in Render. It is kept only in this browser tab and is never displayed in the chat.</p><input id="tokenInput" type="password" autocomplete="off" placeholder="Paste your ORION API token"><div class="error" id="tokenError"></div><div class="modal-actions"><button class="secondary" id="cancelToken">Cancel</button><button class="send" id="saveToken">Connect</button></div></div></div>
 <script>
-const API_TOKEN_KEY="orion_api_token";
+
 const APP_NAME="orion";
 const USER_ID="orion_web_user";
 const STORE_KEY="orion_chat_history_v1";
-let token=sessionStorage.getItem(API_TOKEN_KEY)||"";
+
 let chats=JSON.parse(localStorage.getItem(STORE_KEY)||"[]");
 let activeId=null;
 let busy=false;
@@ -80,12 +79,11 @@ function openChat(id){
 function newChat(){
   const c={id:makeId(),title:"New conversation",messages:[]};chats.push(c);activeId=c.id;saveChats();openChat(c.id);$("prompt").focus();
 }
-function showTokenModal(){ $("tokenInput").value="";$("tokenError").textContent="";$("tokenModal").classList.add("show");$("tokenInput").focus()}
+
 async function authorizedFetch(path,options={}){
-  const headers={...(options.headers||{}),"Authorization":"Bearer "+token};
+  const headers={...(options.headers||{})};
   if(options.body)headers["Content-Type"]="application/json";
   const res=await fetch(path,{...options,headers});
-  if(res.status===401){token="";sessionStorage.removeItem(API_TOKEN_KEY);showTokenModal();throw new Error("Your ORION token was not accepted. Check the token in Render.");}
   if(!res.ok){const detail=await res.text();throw new Error("Server error ("+res.status+"): "+detail.slice(0,500));}
   return res;
 }
@@ -107,7 +105,7 @@ function extractAnswer(events){
 }
 async function sendMessage(value){
   const text=value.trim();if(!text||busy)return;
-  if(!token){showTokenModal();return}
+
   if(!currentChat())newChat();
   const c=currentChat();if(!c)return;
   if(!c.messages.length)c.title=text.length>34?text.slice(0,34)+"…":text;
@@ -124,14 +122,14 @@ $("newChat").onclick=newChat;
 $("send").onclick=()=>sendMessage($("prompt").value);
 $("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage($("prompt").value)}});
 $("prompt").addEventListener("input",()=>{$("prompt").style.height="auto";$("prompt").style.height=Math.min($("prompt").scrollHeight,180)+"px"});
-$("settings").onclick=showTokenModal;
-$("saveToken").onclick=()=>{const v=$("tokenInput").value.trim();if(!v){$("tokenError").textContent="Please enter your ORION_API_TOKEN.";return}token=v;sessionStorage.setItem(API_TOKEN_KEY,v);$("tokenModal").classList.remove("show")};
-$("cancelToken").onclick=()=>$("tokenModal").classList.remove("show");
+
+
+
 $("clearHistory").onclick=()=>{if(confirm("Clear the chat history saved in this browser?")){chats=[];activeId=null;saveChats();openChat(null)}};
 document.querySelectorAll("[data-prompt]").forEach(b=>b.onclick=()=>sendMessage(b.dataset.prompt));
 if(chats.length)openChat(chats[chats.length-1].id);else showWelcome(true);
 renderHistory();
-if(!token)showTokenModal();
+
 </script>
 </body>
 </html>

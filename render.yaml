@@ -19,3 +19,5 @@ services:
         value: gemini-3.8-flash
       - key: GOOGLE_APPLICATION_CREDENTIALS
         value: /etc/secrets/google-service-account.json
+      - key: ORION_API_TOKEN
+        generateValue: true

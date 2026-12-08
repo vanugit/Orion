@@ -1,7 +1,7 @@
-"""Production FastAPI server and chat website for the ORION Google ADK agent."""
+"""Production FastAPI server and public chat website for the ORION Google ADK agent."""
 
-import hmac
-import os
+from collections import defaultdict, deque
+import time
 
 from dotenv import load_dotenv
 from fastapi import Request
@@ -9,10 +9,6 @@ from fastapi.responses import FileResponse, JSONResponse
 from google.adk.cli.fast_api import get_fast_api_app
 
 load_dotenv()
-
-API_TOKEN = os.getenv("ORION_API_TOKEN")
-if not API_TOKEN:
-    raise RuntimeError("ORION_API_TOKEN must be configured before starting ORION.")
 
 app = get_fast_api_app(
     agents_dir="agents",
@@ -28,26 +24,31 @@ async def chat_home():
     return FileResponse("static/index.html", media_type="text/html")
 
 
+# The Gemini API key remains private on the server. Visitors do not need a key.
+# This lightweight per-IP limit helps protect the public demo from accidental abuse.
+_REQUESTS = defaultdict(deque)
+_RATE_LIMIT = 30
+_RATE_WINDOW_SECONDS = 60
+
+
 @app.middleware("http")
-async def require_api_token(request: Request, call_next):
-    """Protect agent endpoints while allowing the website and health probes."""
-    if (
-        request.url.path in {"/", "/health", "/version", "/favicon.ico"}
-        or request.method == "OPTIONS"
-    ):
-        return await call_next(request)
-
-    authorization = request.headers.get("authorization", "")
-    scheme, _, supplied_token = authorization.partition(" ")
-    if (
-        scheme.lower() != "bearer"
-        or not supplied_token
-        or not hmac.compare_digest(supplied_token, API_TOKEN)
-    ):
-        return JSONResponse(
-            status_code=401,
-            content={"detail": "A valid Bearer token is required."},
-            headers={"WWW-Authenticate": "Bearer"},
+async def limit_public_chat_requests(request: Request, call_next):
+    """Apply a basic rate limit to public ADK chat endpoints."""
+    path = request.url.path
+    is_chat_api = path == "/run" or (path.startswith("/apps/") and path.endswith("/sessions"))
+    if is_chat_api:
+        forwarded_for = request.headers.get("x-forwarded-for", "")
+        client_ip = forwarded_for.split(",")[0].strip() or (
+            request.client.host if request.client else "unknown"
         )
-
+        now = time.monotonic()
+        recent = _REQUESTS[client_ip]
+        while recent and now - recent[0] > _RATE_WINDOW_SECONDS:
+            recent.popleft()
+        if len(recent) >= _RATE_LIMIT:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Too many requests. Please wait a minute and try again."},
+            )
+        recent.append(now)
     return await call_next(request)

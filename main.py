@@ -1,11 +1,11 @@
-"""Production FastAPI server for the ORION Google ADK agent."""
+"""Production FastAPI server and chat website for the ORION Google ADK agent."""
 
 import hmac
 import os
 
 from dotenv import load_dotenv
 from fastapi import Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from google.adk.cli.fast_api import get_fast_api_app
 
 load_dotenv()
@@ -22,10 +22,19 @@ app = get_fast_api_app(
 )
 
 
+@app.get("/", include_in_schema=False)
+async def chat_home():
+    """Serve the ORION browser chat interface."""
+    return FileResponse("static/index.html", media_type="text/html")
+
+
 @app.middleware("http")
 async def require_api_token(request: Request, call_next):
-    """Protect agent endpoints; leave health/version probes public."""
-    if request.url.path in {"/health", "/version"} or request.method == "OPTIONS":
+    """Protect agent endpoints while allowing the website and health probes."""
+    if (
+        request.url.path in {"/", "/health", "/version", "/favicon.ico"}
+        or request.method == "OPTIONS"
+    ):
         return await call_next(request)
 
     authorization = request.headers.get("authorization", "")

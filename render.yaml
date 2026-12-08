@@ -15,5 +15,3 @@ services:
         sync: false
       - key: MODEL
         value: gemini-3.8-flash
-      - key: ORION_API_TOKEN
-        generateValue: true

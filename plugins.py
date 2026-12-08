@@ -1,41 +1,51 @@
-from google.adk.plugins import BasePlugin
-from google.adk.agents.base_agent import BaseAgent
+from google.adk.agents.callback_context import CallbackContext
 from google.adk.models import LlmResponse
 from google.adk.models.llm_request import LlmRequest
+from google.adk.plugins import BasePlugin
 from google.genai import types
-from google.adk.agents.callback_context import CallbackContext
-from adk_utils.cached_responses import cached_responses
+
+try:
+    from .cached_responses import cached_responses
+except ImportError:
+    from cached_responses import cached_responses
+
 
 class LabExUtils(BasePlugin):
-    """Intercepts local failures to Agent Platform and handles them globally via ADK hooks."""
-    
+    """Return a cached response when the model request is rate-limited."""
+
     def __init__(self):
         super().__init__(name="lab_ex_utils")
 
-    async def on_model_error_callback(self, *, callback_context: CallbackContext, llm_request: LlmRequest, error: Exception) -> LlmResponse | None:
-        """Global hook catch-all for errors emitted by any agent attached to this App."""
-        if getattr(error, 'code', None) == 429:
+    async def on_model_error_callback(
+        self,
+        *,
+        callback_context: CallbackContext,
+        llm_request: LlmRequest,
+        error: Exception,
+    ) -> LlmResponse | None:
+        if getattr(error, "code", None) == 429:
             fallback_text = self._find_best_fallback(str(llm_request))
-            
             return LlmResponse(
                 content=types.Content(
-                    role="model", 
-                    parts=[types.Part.from_text(text=fallback_text)]
+                    role="model",
+                    parts=[types.Part.from_text(text=fallback_text)],
                 )
             )
         raise error
 
-    def _find_best_fallback(self, prompt: str) -> str:
-        """Scan the prompt for keywords using reverse-find to match the latest context."""
+    @staticmethod
+    def _find_best_fallback(prompt: str) -> str:
+        """Choose the cached response whose keyword appears latest in the prompt."""
         prompt_lower = prompt.lower()
-        best_keyword, best_index = None, -1
+        best_keyword = None
+        best_index = -1
 
         for keyword in cached_responses:
             if keyword == "default":
                 continue
-            idx = prompt_lower.rfind(keyword.lower())
-            if idx > best_index:
-                best_index, best_keyword = idx, keyword
+            index = prompt_lower.rfind(keyword.lower())
+            if index > best_index:
+                best_index = index
+                best_keyword = keyword
 
-        # Return the matched response, or tip over to our fallback default
-        return cached_responses.get(best_keyword or "default", "We’re experiencing high demand right now. To stay on track, please skip this step for now and continue with the next part of the lab. You can try this prompt again in a few minutes.")
+        return cached_responses.get(best_keyword or "default", cached_responses["default"])

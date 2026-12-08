@@ -10,14 +10,10 @@ services:
       - key: PYTHON_VERSION
         value: 3.12.10
       - key: GOOGLE_GENAI_USE_VERTEXAI
-        value: "TRUE"
-      - key: GOOGLE_CLOUD_PROJECT
+        value: "FALSE"
+      - key: GOOGLE_API_KEY
         sync: false
-      - key: GOOGLE_CLOUD_LOCATION
-        value: global
       - key: MODEL
         value: gemini-3.8-flash
-      - key: GOOGLE_APPLICATION_CREDENTIALS
-        value: /etc/secrets/google-service-account.json
       - key: ORION_API_TOKEN
         generateValue: true
